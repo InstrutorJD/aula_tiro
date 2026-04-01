@@ -21,8 +21,8 @@ function iniciarJogo() {
     p1.nome = nomeP1;
     p2.nome = nomeP2;
     
-    document.getElementById("nomeBoxP1").innerText = nomeP1 + " (WASD)";
-    document.getElementById("nomeBoxP2").innerText = nomeP2 + " (Setas)";
+    document.getElementById("nomeBoxP1").innerText = nomeP1 + " (WASD + Espaço/Q)";
+    document.getElementById("nomeBoxP2").innerText = nomeP2 + " (Setas + Enter/P)";
     
     document.getElementById("modalNomes").style.display = "none";
     
@@ -38,20 +38,23 @@ const intervaloSpawnObstaculo = 2000;
 let scoreP1 = 0;
 let scoreP2 = 0;
 let rodadaEm = false;
+let fragmentos = [];
 
 
 const p1 = {
     x: 50, y: 180, cor: "#3498db", 
     vel: 5, velTiro: 7, 
     tiros: [], cooldown: 0,
-    nome: "Player 1", statusId: "statusP1"
+    nome: "Player 1", statusId: "statusP1",
+    laserAtivo: 0, laserCooldown: 0
 };
 
 const p2 = {
     x: 720, y: 180, cor: "#e74c3c", 
     vel: 5, velTiro: 7, 
     tiros: [], cooldown: 0,
-    nome: "Player 2", statusId: "statusP2"
+    nome: "Player 2", statusId: "statusP2",
+    laserAtivo: 0, laserCooldown: 0
 };
 
 const teclas = {};
@@ -67,6 +70,10 @@ function processarEntrada() {
     if (teclas["KeyA"] && p1.x > 0) p1.x -= p1.vel;
     if (teclas["KeyD"] && p1.x < canvas.width - 30) p1.x += p1.vel;
     if (teclas["Space"] && p1.cooldown <= 0) disparar(p1, 1);
+    if (teclas["KeyQ"] && p1.laserCooldown <= 0 && p1.laserAtivo <= 0) {
+        p1.laserAtivo = 120; // 2 segundos a 60fps
+    }
+    if (teclas["KeyQ"] && p1.laserAtivo > 0 && p1.cooldown <= 0) disparar(p1, 1);
 
     
     if (teclas["ArrowUp"] && p2.y > 0) p2.y -= p2.vel;
@@ -74,11 +81,16 @@ function processarEntrada() {
     if (teclas["ArrowLeft"] && p2.x > 0) p2.x -= p2.vel;
     if (teclas["ArrowRight"] && p2.x < canvas.width - 30) p2.x += p2.vel;
     if (teclas["Enter"] && p2.cooldown <= 0) disparar(p2, -1);
+    if (teclas["KeyP"] && p2.laserCooldown <= 0 && p2.laserAtivo <= 0) {
+        p2.laserAtivo = 120;
+    }
+    if (teclas["KeyP"] && p2.laserAtivo > 0 && p2.cooldown <= 0) disparar(p2, -1);
 }
 
 function disparar(p, direcao) {
-    p.tiros.push({ x: p.x, y: p.y + 12, dir: direcao });
-    p.cooldown = 20; 
+    let tipo = p.laserAtivo > 0 ? 'laser' : 'normal';
+    p.tiros.push({ x: p.x, y: p.y + 12, dir: direcao, tipo: tipo });
+    p.cooldown = tipo === 'laser' ? 10 : 20; // cooldown menor para laser durante ativo
 }
 
 function atualizar() {
@@ -86,9 +98,28 @@ function atualizar() {
 
     processarEntrada();
 
-    
     if (p1.cooldown > 0) p1.cooldown--;
     if (p2.cooldown > 0) p2.cooldown--;
+
+    // Gerenciar laser P1
+    if (p1.laserAtivo > 0) {
+        p1.laserAtivo--;
+        if (p1.laserAtivo == 0) {
+            p1.laserCooldown = 300; // 5 segundos
+        }
+    } else if (p1.laserCooldown > 0) {
+        p1.laserCooldown--;
+    }
+
+    // Gerenciar laser P2
+    if (p2.laserAtivo > 0) {
+        p2.laserAtivo--;
+        if (p2.laserAtivo == 0) {
+            p2.laserCooldown = 300;
+        }
+    } else if (p2.laserCooldown > 0) {
+        p2.laserCooldown--;
+    }
 
     
     for (let i = p1.tiros.length - 1; i >= 0; i--) {
@@ -156,6 +187,20 @@ function atualizar() {
     
     
     obstaculos = obstaculos.filter(obs => !obs.removido);
+
+    // Atualizar fragmentos
+    for (let i = fragmentos.length - 1; i >= 0; i--) {
+        let frag = fragmentos[i];
+        frag.x += frag.velX;
+        frag.y += frag.velY;
+        
+        verificarColisaoFragmento(frag, p1);
+        verificarColisaoFragmento(frag, p2);
+        
+        if (frag.y > canvas.height || frag.x < 0 || frag.x > canvas.width) {
+            fragmentos.splice(i, 1);
+        }
+    }
 }
 
 function verificarColisao(tiro, alvo, listaTiros, index) {
@@ -164,36 +209,35 @@ function verificarColisao(tiro, alvo, listaTiros, index) {
         listaTiros.splice(index, 1);
     } else if (
         tiro.x < alvo.x + 30 &&
-        tiro.x + 10 > alvo.x &&
+        tiro.x + (tiro.tipo === 'laser' ? 30 : 10) > alvo.x &&
         tiro.y < alvo.y + 30 &&
-        tiro.y + 5 > alvo.y
+        tiro.y + (tiro.tipo === 'laser' ? 15 : 5) > alvo.y
     ) {
-        aplicarPenalidade(alvo);
+        let dano = tiro.tipo === 'laser' ? 3 : 1;
+        aplicarPenalidade(alvo, dano);
         listaTiros.splice(index, 1);
     }
 }
 
-function aplicarPenalidade(alvo) {
-    if (alvo.vel > 1) {
-        alvo.vel -= 0.8;
-        alvo.velTiro -= 0.5;
-        
-        let porcentagem = Math.round((alvo.vel / 5) * 100);
-        
-        
-        document.getElementById(alvo.statusId).innerText = porcentagem + "%";
-        
-        
-        let barraId = alvo === p1 ? "barraP1" : "barraP2";
-        document.getElementById(barraId).style.width = porcentagem + "%";
-        
-        
-        verificarGameOver(alvo);
-        
-    } else {
-        
-        verificarGameOver(alvo);
+function aplicarPenalidade(alvo, dano = 1) {
+    for (let i = 0; i < dano; i++) {
+        if (alvo.vel > 1) {
+            alvo.vel -= 0.8;
+            alvo.velTiro -= 0.5;
+        }
     }
+    
+    let porcentagem = Math.round((alvo.vel / 5) * 100);
+    
+    
+    document.getElementById(alvo.statusId).innerText = porcentagem + "%";
+    
+    
+    let barraId = alvo === p1 ? "barraP1" : "barraP2";
+    document.getElementById(barraId).style.width = porcentagem + "%";
+    
+    
+    verificarGameOver(alvo);
 }
 
 function spawnObstaculo() {
@@ -212,6 +256,20 @@ function verificarColisaoObstaculo(obstaculo, alvo, index) {
         aplicarPenalidade(alvo);
         
         obstaculo.removido = true;
+    }
+}
+
+function verificarColisaoFragmento(fragmento, alvo) {
+    if (
+        fragmento.x < alvo.x + 30 &&
+        fragmento.x + fragmento.tamanho > alvo.x &&
+        fragmento.y < alvo.y + 30 &&
+        fragmento.y + fragmento.tamanho > alvo.y
+    ) {
+        
+        aplicarPenalidade(alvo);
+        
+        fragmento.removido = true; // marcar para remover
     }
 }
 
@@ -294,9 +352,14 @@ function resetarRodada() {
     
     p1.tiros = [];
     p2.tiros = [];
+    p1.laserAtivo = 0;
+    p1.laserCooldown = 0;
+    p2.laserAtivo = 0;
+    p2.laserCooldown = 0;
     
     
     obstaculos = [];
+    fragmentos = [];
     
     
     p1.x = 50;
@@ -325,12 +388,26 @@ function verificarColisaoTiroObstaculo(tiro, listaTiros, index) {
         let obs = obstaculos[i];
         if (
             tiro.x < obs.x + obs.tamanho &&
-            tiro.x + 10 > obs.x &&
+            tiro.x + (tiro.tipo === 'laser' ? 30 : 10) > obs.x && // ajustar largura para laser
             tiro.y < obs.y + obs.tamanho &&
-            tiro.y + 5 > obs.y
+            tiro.y + (tiro.tipo === 'laser' ? 15 : 5) > obs.y
         ) {
             
             listaTiros.splice(index, 1);
+            
+            if (tiro.tipo !== 'laser') {
+                // Criar fragmentos apenas para tiros normais
+                let numFragmentos = 4;
+                for (let j = 0; j < numFragmentos; j++) {
+                    fragmentos.push({
+                        x: obs.x + Math.random() * obs.tamanho,
+                        y: obs.y + Math.random() * obs.tamanho,
+                        tamanho: 10,
+                        velX: (Math.random() - 0.5) * 4,
+                        velY: 2 + Math.random() * 2
+                    });
+                }
+            }
             
             obstaculos.splice(i, 1);
             return;
@@ -348,13 +425,28 @@ function desenhar() {
     ctx.fillStyle = p2.cor;
     ctx.fillRect(p2.x, p2.y, 30, 30);
 
-    
     ctx.fillStyle = "yellow";
-    for (let t of p1.tiros) ctx.fillRect(t.x, t.y, 10, 5);
+    for (let t of p1.tiros) {
+        if (t.tipo === 'laser') {
+            ctx.fillStyle = "red";
+            ctx.fillRect(t.x, t.y, 30, 15); // maior
+            ctx.fillStyle = "yellow";
+        } else {
+            ctx.fillRect(t.x, t.y, 10, 5);
+        }
+    }
 
     
     ctx.fillStyle = "orange";
-    for (let t of p2.tiros) ctx.fillRect(t.x, t.y, 10, 5);
+    for (let t of p2.tiros) {
+        if (t.tipo === 'laser') {
+            ctx.fillStyle = "purple";
+            ctx.fillRect(t.x, t.y, 30, 15);
+            ctx.fillStyle = "orange";
+        } else {
+            ctx.fillRect(t.x, t.y, 10, 5);
+        }
+    }
 
     
     ctx.fillStyle = "#f39c12"; 
@@ -364,6 +456,12 @@ function desenhar() {
         ctx.strokeStyle = "#e67e22";
         ctx.lineWidth = 2;
         ctx.strokeRect(obs.x, obs.y, obs.tamanho, obs.tamanho);
+    }
+
+    // Desenhar fragmentos
+    ctx.fillStyle = "#e74c3c"; // cor diferente para fragmentos
+    for (let frag of fragmentos) {
+        ctx.fillRect(frag.x, frag.y, frag.tamanho, frag.tamanho);
     }
 
     requestAnimationFrame(() => {
