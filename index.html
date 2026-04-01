@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Duelo de Velocidade</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Modal para resultado de rodada -->
+    <div id="modalResultado" class="modal-resultado" style="display: none;">
+        <div class="modal-resultado-conteudo">
+            <h2 id="textoResultado">VENCEDOR DA RODADA</h2>
+            <div class="placar-resultado">
+                <div class="times">
+                    <span id="placarResultadoP1" class="time-p1">0</span>
+                    <span class="versus">×</span>
+                    <span id="placarResultadoP2" class="time-p2">0</span>
+                </div>
+            </div>
+            <p id="textoProxRodada" class="proximo-texto">Próxima rodada em breve...</p>
+        </div>
+    </div>
+    
+    <!-- Modal para vitória da série -->
+    <div id="modalVitoria" class="modal-vitoria" style="display: none;">
+        <div class="modal-vitoria-conteudo">
+            <div class="confete"></div>
+            <h1 id="nomeVencedorSerie">VENCEDOR</h1>
+            <p class="texto-vitoria">VENCEU A SÉRIE!</p>
+            <div class="trophy">🏆</div>
+            <p class="subtexto">Melhor de 3 - Série Conquistada!</p>
+            <button id="btnNovoJogo" class="btn-novo-jogo">NOVO JOGO</button>
+        </div>
+    </div>
+
+    <!-- Modal para inserir nomes -->
+    <div id="modalNomes" class="modal-nomes">
+        <div class="modal-conteudo">
+            <h2>Bem-vindo ao DUELO!</h2>
+            <p>Insira os nomes dos Players:</p>
+            
+            <div class="input-group">
+                <label for="nomeP1">Player 1 (WASD):</label>
+                <input type="text" id="nomeP1" placeholder="Nome do Player 1" value="Azul">
+            </div>
+            
+            <div class="input-group">
+                <label for="nomeP2">Player 2 (Setas):</label>
+                <input type="text" id="nomeP2" placeholder="Nome do Player 2" value="Vermelho">
+            </div>
+            
+            <button id="btnIniciar" class="btn-iniciar">COMEÇAR JOGO</button>
+        </div>
+    </div>
+
+    <h1>DUELO: REDUÇÃO DE VELOCIDADE</h1>
+    
+    <div class="placar-geral">
+        <p id="placar">P1: 0 | P2: 0</p>
+        <span class="melhor-de">Melhor de 3</span>
+    </div>
+
+    <div class="painel-status">
+        <div class="status-box" id="boxP1">
+            <span class="nome" id="nomeBoxP1">Player 1 (WASD)</span>
+            <div class="barra-fundo">
+                <div id="barraP1" class="barra-preenchimento p1-cor"></div>
+            </div>
+            <p>Velocidade: <span id="statusP1">100%</span></p>
+        </div>
+
+        <div class="status-box" id="boxP2">
+            <span class="nome" id="nomeBoxP2">Player 2 (Setas)</span>
+            <div class="barra-fundo">
+                <div id="barraP2" class="barra-preenchimento p2-cor"></div>
+            </div>
+            <p>Velocidade: <span id="statusP2">100%</span></p>
+        </div>
+    </div>
+
+    <canvas id="jogoCanvas" width="800" height="400"></canvas>
+
+    <script src="game.js"></script>
+</body>
+</html>
